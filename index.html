@@ -1,6 +1,17 @@
-<!doctype html><html lang="en-GB"><head><meta charset=utf8><base href="/"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Books &amp; Gavel</title>
+<!doctype html><html lang="en-GB"><head><meta charset=utf8><base href="/"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Books &amp; Gavel</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%231D3F9E' stroke='%23B98E34' stroke-width='4'/%3E%3Cg fill='none' stroke='%23D8B45E' stroke-width='6'%3E%3Cpath d='M45.83 62.07 A13 13 0 1 1 52.86 55.33'/%3E%3Cpath d='M28 50 V16.5'/%3E%3Cpath d='M54.17 37.93 A13 13 0 1 1 47.14 44.67'/%3E%3Cpath d='M72 50 V83.5'/%3E%3C/g%3E%3C/svg%3E">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta name="description" content="Law and tertiary books for students, teachers, practitioners and the bench. Every Books &amp; Gavel title comes with a digital companion.">
+<meta property="og:site_name" content="Books &amp; Gavel">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Books &amp; Gavel">
+<meta property="og:description" content="Law and tertiary books for students, teachers, practitioners and the bench. Every Books &amp; Gavel title comes with a digital companion.">
+<meta property="og:url" content="https://booksandgavel.com/">
+<meta property="og:image" content="https://booksandgavel.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Books &amp; Gavel">
+<meta name="twitter:description" content="Law and tertiary books for students, teachers, practitioners and the bench. Every Books &amp; Gavel title comes with a digital companion.">
+<meta name="twitter:image" content="https://booksandgavel.com/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
 <style>
@@ -2699,9 +2710,45 @@ function render(){
 let lastPage=null, userActed=false;
 ["pointerdown","keydown"].forEach(t=>document.addEventListener(t,()=>{userActed=true},{capture:true}));
 function pageKey(){ return [S.view,(S.view==="book"||S.view==="reader")?S.bookId:"",S.view==="reader"?S.ch:"",S.view==="blog"?(S.postId||""):""].join("|") }
+function metaDesc(){
+  const b=(S.view==="book"||S.view==="reader")&&S.bookId&&byId(S.bookId);
+  const p=S.view==="blog"&&S.postId&&BLOG.find(x=>x.id===S.postId);
+  if(b) return (b.desc||b.title+" by "+b.author+" — available from Books & Gavel.").slice(0,200);
+  if(p) return p.body[0].slice(0,200);
+  const map={
+    home:"Law and tertiary books for students, teachers, practitioners and the bench. Every Books & Gavel title comes with a digital companion.",
+    about:"Books & Gavel is a Nigerian law and tertiary publisher committed to dynamic, interactive publishing that keeps readers connected to authors and the law.",
+    catalogue:"Browse the full Books & Gavel catalogue — law and tertiary titles for students, practitioners and the bench, each with a digital companion.",
+    keyhole:"The Keyhole Series — concise guides to the core subjects of Nigerian law, written for students and professionals.",
+    services:"Publishing, university support and crowdfunding services from Books & Gavel — supporting authors, institutions and readers across Nigeria.",
+    resources:"Statutes, booklists, newsletters and study resources from Books & Gavel for students, practitioners and legal scholars.",
+    news:"Book launches, seminars and workshops from Books & Gavel — stay up to date with the latest from Nigeria's law and tertiary publisher.",
+    blog:"Notes on publishing, developments in the law and guidance for students and practitioners from Books & Gavel.",
+    contact:"Get in touch with Books & Gavel — enquiries about books, manuscripts, publishing services and more.",
+    pvn:"Verify your Books & Gavel Print Verification Number to unlock your digital companion and premium reader features.",
+    signup:"Create a Books & Gavel account to access your digital companion, track reading progress and unlock premium features.",
+    library:"Your personal Books & Gavel library — track reading progress, access digital companions and manage your books.",
+    authors:"The Books & Gavel author portal — sales reports, reader reviews and feedback for published authors.",
+    journal:"The Books & Gavel Law Review — a peer-reviewed journal publishing original scholarship on Nigerian and comparative law.",
+    nipc:"Nigerian intellectual property law reports and case summaries, via Books & Gavel.",
+    companion:"The Books & Gavel Student Companion — licensed text, chapter tests, case notes and a direct line to editors for every title.",
+    reader:"Read your Books & Gavel title with the full digital companion experience."
+  };
+  return map[S.view]||"Books & Gavel — law and tertiary publishing.";
+}
 function afterPageChange(){
   const h=$("#app h1"), name=h?h.textContent.replace(/\s+/g," ").trim():"";
-  document.title=(S.view==="home"||!name)?"Books & Gavel":name+" · Books & Gavel";
+  const title=(S.view==="home"||!name)?"Books & Gavel":name+" · Books & Gavel";
+  document.title=title;
+  const desc=metaDesc();
+  const url=location.href;
+  const sm=(sel,attr,val)=>{const m=document.querySelector(sel);if(m)m.setAttribute(attr,val)};
+  sm('meta[name="description"]','content',desc);
+  sm('meta[property="og:title"]','content',title);
+  sm('meta[property="og:description"]','content',desc);
+  sm('meta[property="og:url"]','content',url);
+  sm('meta[name="twitter:title"]','content',title);
+  sm('meta[name="twitter:description"]','content',desc);
   if(!userActed) return;
   const t=h||$("#app"); t.setAttribute("tabindex","-1");
   try{ t.focus({preventScroll:true}) }catch(e){ t.focus() }
