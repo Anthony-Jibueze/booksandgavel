@@ -1616,7 +1616,8 @@ const SB = supabase.createClient(
 
 /* ---------------- State and storage ---------------- */
 const S = {view:"home",bookId:null,ch:0,tab:"read",pub:"all",subject:"All",q:"",sort:"featured",fmt:{},
-  me:null, lib:{owned:{},progress:{},scores:{}}, cart:[], fb:{}, fbDraft:{rating:0,kind:"Comment"}, answers:{}, graded:{}, readSize:19};
+  me:null, lib:{owned:{},progress:{},scores:{}}, cart:[], fb:{}, fbDraft:{rating:0,kind:"Comment"}, answers:{}, graded:{}, readSize:19,
+  authStep:null, authEmail:"", authName:""};
 const cap = {db:null,user:null,uid:null,dbWritable:true};
 const ls = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 S.cart = ls.get("bg_cart",[]).filter(i=>BOOKS.some(b=>b.id===i.id));
@@ -1684,11 +1685,8 @@ async function initCaps(){
   loadLocalSession();
 }
 function loadLocalSession(){
-  const sess = ls.get("bg_session",null);
-  if(sess){ S.me=sess; S.lib=ls.get("bg_lib_"+sess.id,S.lib) }
   S.fb = ls.get("bg_fb_local",{});
   S.rv = ls.get("bg_rev_local",{});
-  render();
 }
 
 /* ---------------- Shared pieces ---------------- */
@@ -2024,35 +2022,33 @@ function viewPVN(){
    accounts and passwords belong with a proper account service. */
 const COUNTRIES = ["Nigeria","Ghana","Kenya","South Africa","Cameroon","Sierra Leone","The Gambia","Liberia","United Kingdom","United States","Other"];
 function viewSignup(){
-  const q=S.captcha||(S.captcha={a:2+Math.floor(Math.random()*8),b:1+Math.floor(Math.random()*9)});
   const head=pagehead([["Home","home"],["Sign up"]],"Sign up","Create your account to use the premium services that come with your book.");
   if(S.me) return `${head}<section class="sec"><div class="wrap"><div class="empty"><h3>You are signed in as ${esc(S.me.name)}</h3><p>Your library, reading progress and reviews are kept with this account.</p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">${S.pendingCode?`<button class="btn primary" data-unlock="${esc(S.pendingCode)}">Unlock the digital companion</button>`:""}<button class="btn" data-go="library">Go to My Library</button></div></div></div></section>`;
+  if(S.authStep==="link_sent") return `${head}<section class="sec"><div class="wrap"><div class="cform signup">
+    <h2>Check your email</h2>
+    <p class="lead">We sent a sign-in link to <b>${esc(S.authEmail)}</b>.</p>
+    <p style="color:var(--muted)">Click the link in the email and you'll be signed in automatically — no password needed.</p>
+    <p style="margin-top:16px;font-size:14px">Didn't get it? Check your spam folder or <button class="link" data-act="auth-back">try a different email</button>.</p>
+  </div></div></section>`;
   return `${head}<section class="sec"><div class="wrap">
     <form class="cform signup" id="signupForm" novalidate>
-      <h2>Create your account</h2><p class="lead">Fields marked * are compulsory.</p>
-      <div class="two"><div class="field"><label for="suName">Name *</label><input type="text" id="suName" autocomplete="name" required></div>
-        <div class="field"><label for="suEmail">E-mail *</label><input type="text" id="suEmail" inputmode="email" autocomplete="email" required></div></div>
-      <div class="field"><label for="suPass">Password *</label><input type="password" id="suPass" autocomplete="new-password" minlength="8" required style="border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:10px 12px;width:100%"><span class="hint" style="margin:0">At least 8 characters.</span></div>
-      <div class="field"><label for="suAddr">Address</label><input type="text" id="suAddr" autocomplete="street-address"></div>
-      <div class="two"><div class="field"><label for="suCountry">Country</label><select id="suCountry">${COUNTRIES.map(c=>`<option ${c==="Nigeria"?"selected":""}>${c}</option>`).join("")}</select></div>
-        <div class="field"><label for="suPhone">Mobile telephone</label><input type="text" id="suPhone" inputmode="tel" autocomplete="tel" placeholder="+234"></div></div>
-      <div class="field"><label for="suHuman">Human verification code *: what is ${q.a} + ${q.b}?</label><input type="text" id="suHuman" inputmode="numeric" required style="max-width:140px"></div>
-      <button class="btn primary">Sign up</button>
-      <p class="hint">Demonstration sign-up: your password is not stored on this page. On the live site, accounts are held securely by Books &amp; Gavel.</p>
-    </form></div></section>`;
+      <h2>Create your account</h2>
+      <p class="lead">We'll send a verification code to your email.</p>
+      <div class="two"><div class="field"><label for="suName">Your name</label><input type="text" id="suName" autocomplete="name" required value="${esc(S.authName||"")}"></div>
+        <div class="field"><label for="suEmail">Email address</label><input type="text" id="suEmail" inputmode="email" autocomplete="email" required value="${esc(S.authEmail||"")}"></div></div>
+      <button class="btn primary">Send code</button>
+    </form>
+    <div style="text-align:center;margin:20px 0;color:var(--muted);font-size:14px">or</div>
+    <button class="btn block" data-act="google-auth" style="display:flex;align-items:center;justify-content:center;gap:10px;max-width:400px">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Continue with Google
+    </button>
+  </div></section>`;
 }
-function signUp(){
-  const v=id=>($("#"+id)?.value||"").trim();
-  const name=v("suName"), email=v("suEmail").toLowerCase(), pass=$("#suPass")?.value||"";
-  if(!name){ toast("Enter your name"); return }
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid e-mail address, such as name@example.com"); return }
-  if(pass.length<8){ toast("Choose a password of at least 8 characters"); return }
-  if(+v("suHuman")!==S.captcha.a+S.captcha.b){ S.captcha=null; render(); toast("The verification answer was wrong. Try the new question."); return }
-  S.me={id:"local-"+email,name}; ls.set("bg_session",S.me);
-  ls.set("bg_profile_"+S.me.id,{name,email,address:v("suAddr"),country:v("suCountry"),phone:v("suPhone")});
-  S.lib=ls.get("bg_lib_"+S.me.id,{owned:{},progress:{},scores:{}}); S.captcha=null;
-  toast("Welcome, "+name+". Your account is ready.");
-  if(S.pendingCode){ const c=S.pendingCode; S.pendingCode=null; redeem(c) } else go("library");
+async function signUp(){
+  const name=($("#suName")?.value||"").trim(), email=($("#suEmail")?.value||"").trim().toLowerCase();
+  const ok=await requestOtp(name,email);
+  if(ok) render();
 }
 
 /* ---------------- Services ---------------- */
@@ -3219,16 +3215,48 @@ function openModal(html){ $("#overlay").innerHTML=`<div class="scrim" data-scrim
 function closeOverlay(){ $("#overlay").innerHTML="" }
 const X = `<button class="close" data-close aria-label="Close">×</button>`;
 
+function authModalHTML(){
+  if(S.authStep==="link_sent") return `${X}<h2>Check your email</h2>
+    <p style="color:var(--muted)">We sent a sign-in link to <b>${esc(S.authEmail)}</b>. Click it and you'll be signed in automatically.</p>
+    <p style="color:var(--muted);font-size:14px;margin-top:12px">Didn't get it? Check your spam folder or <button class="link" data-act="auth-back">try again</button>.</p>`;
+  return `${X}<h2>Sign in or register</h2>
+    <p style="color:var(--muted)">Enter your details and we'll send a code to your email.</p>
+    <form id="signinForm">
+      <div class="field"><label for="siName">Your name</label>
+        <input type="text" id="siName" required autocomplete="name" value="${esc(S.authName||"")}"></div>
+      <div class="field"><label for="siEmail">Email address</label>
+        <input type="text" id="siEmail" required inputmode="email" autocomplete="email" value="${esc(S.authEmail||"")}"></div>
+      <button class="btn primary block">Send code</button>
+    </form>
+    <div style="text-align:center;margin:16px 0;color:var(--muted);font-size:14px">or</div>
+    <button class="btn block" data-act="google-auth" style="display:flex;align-items:center;justify-content:center;gap:10px">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Sign in with Google
+    </button>`;
+}
+async function requestOtp(name, email){
+  if(!name.trim()){ toast("Enter your name"); return false }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ toast("Enter a valid email address"); return false }
+  S.authName=name.trim(); S.authEmail=email.trim().toLowerCase();
+  const {error}=await SB.auth.signInWithOtp({email:S.authEmail,options:{shouldCreateUser:true,data:{name:S.authName}}});
+  if(error){ toast("Could not send link: "+error.message); return false }
+  S.authStep="link_sent"; return true;
+}
+async function signInWithGoogle(){
+  const {error}=await SB.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin}});
+  if(error) toast("Google sign-in failed: "+error.message);
+}
 function openAuth(){
   if(S.me){
-    if(S.me.real){ openModal(`${X}<h2>Your account</h2><p>You are signed in as <b>${esc(S.me.name)}</b>. Your library, scores and feedback follow you to any device you sign in on.</p><button class="btn primary" data-go="library">Go to My Library</button>`); return }
-    S.me=null; S.lib={owned:{},progress:{},scores:{}}; ls.set("bg_session",null); if(S.view==="reader") S.view="library"; render(); toast("Signed out"); return;
+    openModal(`${X}<h2>Your account</h2><p>You are signed in as <b>${esc(S.me.name)}</b>.<br>Your library, scores and reviews follow you to any device.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+        <button class="btn primary" data-go="library">My Library</button>
+        <button class="btn ghost" data-act="signout">Sign out</button>
+      </div>`);
+    return;
   }
-  openModal(`${X}<h2>Sign in</h2><p style="color:var(--muted)">Sign in to read your titles, take chapter tests and leave feedback.</p>
-    <form id="signinForm"><div class="field"><label for="siName">Your name</label><input type="text" id="siName" required placeholder="e.g. Ama Darko"></div>
-    <div class="field"><label for="siEmail">Student or work e-mail</label><input type="text" id="siEmail" required placeholder="you@university.edu"></div>
-    <button class="btn primary block">Continue</button>
-    <p class="hint">Demonstration sign-in. On the live site this connects to Books &amp; Gavel accounts.</p></form>`);
+  S.authStep=null; S.authEmail=""; S.authName="";
+  openModal(authModalHTML());
 }
 function openRedeem(){
   go("pvn",{pvnResult:null});
@@ -3840,7 +3868,7 @@ window.addEventListener("popstate",function(e){
   const st=e.state&&e.state.view?e.state:pathToState(location.pathname);
   Object.assign(S,st); render(); window.scrollTo(0,0);
 });
-document.addEventListener("click",e=>{
+document.addEventListener("click",async e=>{
   const t=e.target.closest("button,[data-scrim]"); if(!t) return;
   const d=t.dataset;
   if(d.slide!==undefined){ setSlide(+d.slide); return }
@@ -3891,6 +3919,9 @@ document.addEventListener("click",e=>{
   if(d.star){ S.fbDraft.rating=+d.star; S.fbDraft.text=$("#fbText").value; render(); return }
   if(d.delpost){ savePosts(myPosts().filter(p=>p.at!==+d.delpost)); render(); toast("Feedback deleted"); return }
   if(d.act==="auth"){ openAuth(); return }
+  if(d.act==="signout"){ await SB.auth.signOut(); closeOverlay(); return }
+  if(d.act==="auth-back"){ S.authStep=null; S.view==="signup"?render():openModal(authModalHTML()); return }
+  if(d.act==="google-auth"){ await signInWithGoogle(); return }
   if(d.act==="redeem"){ openRedeem(); return }
   if(d.act==="cart"){ openCart(); return }
   if(d.act==="checkout"){ openCheckout(); return }
@@ -3917,9 +3948,12 @@ document.addEventListener("submit",async e=>{
   e.preventDefault(); const f=e.target;
   if(f.dataset.search){ go("catalogue",{q:(f.querySelector("input")?.value||"").trim(),pub:"all",subject:"All"}); return }
   if(f.dataset.redeem){ redeem(f.querySelector("input").value); return }
-  if(f.id==="signinForm"){ const name=$("#siName").value.trim(), em=$("#siEmail").value.trim().toLowerCase(); if(!name||!em) return;
-    S.me={id:"local-"+em,name}; ls.set("bg_session",S.me); S.lib=ls.get("bg_lib_"+S.me.id,{owned:{},progress:{},scores:{}}); closeOverlay(); render(); toast("Signed in as "+name);
-    if(S.pendingCode){ const c=S.pendingCode; S.pendingCode=null; redeem(c) } return }
+  if(f.id==="signinForm"){
+    const name=($("#siName")?.value||"").trim(), email=($("#siEmail")?.value||"").trim().toLowerCase();
+    const ok=await requestOtp(name,email);
+    if(ok) openModal(authModalHTML());
+    return;
+  }
   if(f.id==="pvnForm"){ const code=($("#pvnNo").value||"").trim().toUpperCase(); S.pvnNo=code; const b=code&&BOOKS.find(x=>x.code===code); S.pvnResult=b?{ok:true,id:b.id,code}:{ok:false}; if(b&&b.chapters&&!S.me) S.pendingCode=code; render(); return }
   if(f.id==="nipcSearch"){ S.nq=$("#nipcQ").value.trim(); S.nipcId=null; render(); document.getElementById("nipc-online")?.scrollIntoView(); return }
   if(f.id==="signupForm"){ signUp(); return }
@@ -4063,8 +4097,39 @@ startSlider();
   Object.assign(S,initState);
   history.replaceState(Object.assign({},initState),"",viewToPath(S.view,S));
 }
-render();
-initCaps();
+/* Restore Supabase session on load (handles magic link redirects too) */
+(async()=>{
+  const {data:{session}}=await SB.auth.getSession();
+  if(session){
+    const u=session.user;
+    const name=u.user_metadata?.name||u.user_metadata?.full_name||u.email.split("@")[0];
+    S.me={id:u.id,name,email:u.email,real:true};
+    S.lib=ls.get("bg_lib_"+S.me.id,{owned:{},progress:{},scores:{}});
+    /* Clear auth tokens from URL after magic link redirect */
+    if(location.hash&&location.hash.includes("access_token"))
+      history.replaceState({},"",location.pathname||"/");
+  }
+  render();
+  initCaps();
+})();
+
+/* Keep auth state in sync */
+SB.auth.onAuthStateChange((event,session)=>{
+  if(session){
+    const u=session.user;
+    const name=u.user_metadata?.name||u.user_metadata?.full_name||u.email.split("@")[0];
+    S.me={id:u.id,name,email:u.email,real:true};
+    ls.set("bg_session",S.me);
+    S.lib=ls.get("bg_lib_"+S.me.id,{owned:{},progress:{},scores:{}});
+    S.authStep=null;
+    if(event==="SIGNED_IN"){ toast("Welcome, "+name); if(S.pendingCode){const c=S.pendingCode;S.pendingCode=null;redeem(c);} }
+  } else {
+    S.me=null; ls.set("bg_session",null);
+    if(S.view==="reader") go("library");
+    if(event==="SIGNED_OUT") toast("Signed out");
+  }
+  render();
+});
 </script>
 
 </body></html>
