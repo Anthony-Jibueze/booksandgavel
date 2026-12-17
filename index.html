@@ -12,6 +12,7 @@
 <meta name="twitter:title" content="Books &amp; Gavel">
 <meta name="twitter:description" content="Law and tertiary books for students, teachers, practitioners and the bench. Every Books &amp; Gavel title comes with a digital companion.">
 <meta name="twitter:image" content="https://booksandgavel.com/og-image.jpg">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
 <style>
@@ -1607,6 +1608,12 @@ function paintSocial(){
   }
 }
 
+/* ---------------- Supabase ---------------- */
+const SB = supabase.createClient(
+  "https://tktombggqndonleapuev.supabase.co",
+  "sb_publishable_M0xHrNccoUDUt4wULS9-Og_05UIa4hV"
+);
+
 /* ---------------- State and storage ---------------- */
 const S = {view:"home",bookId:null,ch:0,tab:"read",pub:"all",subject:"All",q:"",sort:"featured",fmt:{},
   me:null, lib:{owned:{},progress:{},scores:{}}, cart:[], fb:{}, fbDraft:{rating:0,kind:"Comment"}, answers:{}, graded:{}, readSize:19};
@@ -1868,14 +1875,11 @@ async function sendContact(){
   const subject=`${topic} (from ${name})`;
   const body=`${text}\n\n${name}\n${email}`;
   let saved=false;
-  if(cap.db && cap.uid){
-    try{
-      const at=Date.now();
-      await cap.db.doc(`messages/${cap.uid}`).set({at});
-      await cap.db.collection(`messages/${cap.uid}/items`).doc(String(at)).set({name,email,topic,text,at});
-      saved=true;
-    }catch(e){ saved=false }
-  }
+  try{
+    const {error}=await SB.from("messages").insert({name,email,topic,message:text});
+    saved=!error;
+    if(error) console.error("Contact form error:",error);
+  }catch(e){ console.error("Contact form error:",e) }
   S.cSent={saved,name,email,topic,subject,body};
   if(saved) S.cDraft=null;
   render(); window.scrollTo(0,0);
