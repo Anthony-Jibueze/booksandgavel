@@ -1221,7 +1221,7 @@ section.sec.alt{border-block:1px solid var(--line)}
     <div><h4>Bookstore</h4><button data-go="catalogue">All books</button><button data-go="catalogue" data-pub="bg">Books &amp; Gavel titles</button><button data-go="catalogue" data-pub="partner">Partner books</button><button data-go="keyhole">Keyhole Series</button><button data-go="pvn">Check PVN</button><button data-act="cart">Cart</button></div>
     <div><h4>Services</h4><button data-go="services" data-sec="svc-publishing">Publishing</button><button data-go="contact" data-topic="Manuscript submission">Submit a manuscript</button><button data-go="services" data-sec="svc-university">University support</button><button data-go="services" data-sec="svc-crowdfunding">Crowdfunding</button></div>
     <div><h4>Resources</h4><button data-go="companion">Student Companion</button><button data-go="library">My Library</button><button data-go="journal">Law Review</button><button data-go="nipc">IP law reports</button><button data-go="resources" data-sec="res-statutes">Statutes</button><button data-go="resources" data-sec="res-booklist">Booklist</button><button data-go="resources" data-sec="res-newsletter">Newsletter</button><button data-go="blog">Blog</button></div>
-    <div><h4>Company</h4><button data-go="about">About us</button><button data-go="authors">Author portal</button><button data-go="news">News &amp; Events</button><button data-go="contact">Contact us</button><button data-act="auth">Sign in</button><button data-go="signup">Sign up</button></div>
+    <div><h4>Company</h4><button data-go="about">About us</button><button data-go="authors">Author portal</button><button data-go="news">News &amp; Events</button><button data-go="contact">Contact us</button><button data-go="privacy">Privacy Policy</button><button data-go="terms">Terms of Use</button></div>
   </div>
   <div class="wrap base"><span>© 2026 Books &amp; Gavel · booksandgavel.com · mail@booksandgavel.com</span><span>Licensed texts are for the account holder's personal study only.</span></div>
 </footer>
@@ -1588,7 +1588,7 @@ function shareHref(net,url,text){
 function shareBar(label,url,text,nets=["whatsapp","facebook","x","linkedin","telegram"]){
   return `<div class="share"><span class="lbl">${esc(label)}</span><div class="icons">
     ${nets.map(n=>`<a class="sicon" href="${esc(shareHref(n,url,text))}" target="_blank" rel="noopener" aria-label="Share on ${SOCIAL_NAME[n]}" title="Share on ${SOCIAL_NAME[n]}">${svgIcon(n)}</a>`).join("")}
-    <button type="button" class="sicon" data-copy="${esc(url)}" aria-label="Copy link" title="Copy link">${svgIcon("link")}</button></div></div>`;
+    </div></div>`;
 }
 function followBar(){
   const on = Object.entries(SOCIAL).filter(([,u])=>u);
@@ -2669,6 +2669,82 @@ document.addEventListener("submit",async e=>{
 });
 
 /* ---------------- Router ---------------- */
+function viewPrivacy(){
+  return pagehead([["Home","home"],["Privacy Policy"]],"Privacy Policy","How Books & Gavel collects, uses and protects your personal information.")+`
+  <section class="sec"><div class="wrap post-body">
+    <p><b>Last updated: December 2026</b></p>
+    <h2>1. Who we are</h2>
+    <p>Books &amp; Gavel ("we", "us", "our") is a law and tertiary publisher based in Abuja, Nigeria. Our website is at booksandgavel.com and you can reach us at mail@booksandgavel.com.</p>
+    <h2>2. Information we collect</h2>
+    <p>We collect information you give us directly:</p>
+    <ul>
+      <li><b>Account information</b> — your name and email address when you register or sign in.</li>
+      <li><b>Contact form submissions</b> — your name, email address and message when you write to us.</li>
+      <li><b>Reading activity</b> — your reading progress, chapter test scores and library on this site, stored in your browser and linked to your account.</li>
+    </ul>
+    <p>We do not collect payment card details. Any purchases are handled by third-party payment providers.</p>
+    <h2>3. How we use your information</h2>
+    <p>We use your information to:</p>
+    <ul>
+      <li>Create and manage your Books &amp; Gavel account.</li>
+      <li>Give you access to your digital companion and reading library.</li>
+      <li>Respond to messages you send through our contact form.</li>
+      <li>Send you newsletters or updates you have subscribed to.</li>
+      <li>Improve and maintain this website.</li>
+    </ul>
+    <h2>4. Third-party services</h2>
+    <p>We use the following third-party services which may process your data:</p>
+    <ul>
+      <li><b>Supabase</b> — provides our authentication and database services. Data is stored on Supabase servers. See <a href="https://supabase.com/privacy" target="_blank" rel="noopener">supabase.com/privacy</a>.</li>
+      <li><b>Google</b> — if you choose "Sign in with Google", Google authenticates you and shares your name and email with us. See <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</li>
+      <li><b>Google Fonts</b> — fonts are loaded from Google's servers, which may log your IP address.</li>
+    </ul>
+    <h2>5. Data retention</h2>
+    <p>We keep your account information for as long as your account is active. Contact form messages are retained for up to two years. You may request deletion of your data at any time by writing to mail@booksandgavel.com.</p>
+    <h2>6. Your rights</h2>
+    <p>You have the right to access, correct or delete the personal information we hold about you. To exercise these rights, contact us at mail@booksandgavel.com.</p>
+    <h2>7. Cookies and local storage</h2>
+    <p>This site uses your browser's local storage to save your reading progress and preferences. We do not use advertising or tracking cookies.</p>
+    <h2>8. Changes to this policy</h2>
+    <p>We may update this policy from time to time. The current version is always available at booksandgavel.com/privacy.</p>
+    <h2>9. Contact</h2>
+    <p>For questions about this policy, write to us at mail@booksandgavel.com or through our <button class="link" data-go="contact">contact page</button>.</p>
+  </div></section>`;
+}
+function viewTerms(){
+  return pagehead([["Home","home"],["Terms of Use"]],"Terms of Use","The terms that govern your use of the Books & Gavel website and digital services.")+`
+  <section class="sec"><div class="wrap post-body">
+    <p><b>Last updated: December 2026</b></p>
+    <p>By using the Books &amp; Gavel website (booksandgavel.com) and its digital services, you agree to these terms. Please read them carefully.</p>
+    <h2>1. Use of this site</h2>
+    <p>You may use this site for lawful personal and educational purposes. You may not:</p>
+    <ul>
+      <li>Copy, reproduce or redistribute content from this site without our written permission.</li>
+      <li>Use automated tools to scrape or extract content from this site.</li>
+      <li>Attempt to gain unauthorised access to any part of the site or its systems.</li>
+      <li>Use this site in any way that could damage, disable or impair it.</li>
+    </ul>
+    <h2>2. Accounts</h2>
+    <p>You are responsible for keeping your account credentials secure. You must notify us immediately if you suspect unauthorised use of your account. We reserve the right to suspend or terminate accounts that breach these terms.</p>
+    <h2>3. Digital companion and licensed content</h2>
+    <p>Access to the digital companion — including the licensed text, chapter tests and supplementary materials — is granted to the individual account holder only. Licensed texts are for personal study and may not be shared, distributed or reproduced without permission.</p>
+    <h2>4. Intellectual property</h2>
+    <p>All content on this site, including text, images, logos and software, is the property of Books &amp; Gavel or its licensors and is protected by Nigerian and international copyright law. The Books &amp; Gavel name and logo are trademarks of Books &amp; Gavel.</p>
+    <h2>5. Disclaimer</h2>
+    <p>This site is provided on an "as is" basis. While we take care to ensure accuracy, we do not warrant that the content is complete, current or free from errors. Nothing on this site constitutes legal advice.</p>
+    <h2>6. Limitation of liability</h2>
+    <p>To the fullest extent permitted by law, Books &amp; Gavel shall not be liable for any indirect, incidental or consequential loss arising from your use of this site or its content.</p>
+    <h2>7. Third-party links</h2>
+    <p>This site may contain links to third-party websites. We are not responsible for the content or practices of those sites.</p>
+    <h2>8. Governing law</h2>
+    <p>These terms are governed by the laws of the Federal Republic of Nigeria. Any disputes shall be subject to the jurisdiction of the Nigerian courts.</p>
+    <h2>9. Changes to these terms</h2>
+    <p>We may update these terms from time to time. Continued use of the site after changes are posted constitutes acceptance of the updated terms.</p>
+    <h2>10. Contact</h2>
+    <p>For questions about these terms, contact us at mail@booksandgavel.com or through our <button class="link" data-go="contact">contact page</button>.</p>
+  </div></section>`;
+}
+
 function view(){
   switch(S.view){
     case "catalogue": return viewCatalogue();
@@ -2688,6 +2764,8 @@ function view(){
     case "contact": return viewContact();
     case "authors": return viewAuthors();
     case "keyhole": return viewKeyhole();
+    case "privacy": return viewPrivacy();
+    case "terms": return viewTerms();
     default: return viewHome();
   }
 }
@@ -3853,7 +3931,7 @@ function pathToState(path){
   if(p==="/bookstore/keyhole") return {view:"keyhole"};
   const mn=p.match(/^\/nipc\/(.+)$/);
   if(mn) return {view:"nipc",nipcId:mn[1],ntab:"report"};
-  const views=["about","services","resources","news","contact","pvn","signup","library","authors","journal","nipc","companion"];
+  const views=["about","services","resources","news","contact","pvn","signup","library","authors","journal","nipc","companion","privacy","terms"];
   for(const v of views){ if(p==="/"+v) return {view:v}; }
   return {view:"home"};
 }
