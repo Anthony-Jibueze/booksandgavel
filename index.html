@@ -2047,8 +2047,8 @@ async function sendContact(){
     saved=!error;
     if(error) console.error("Contact form error:",error);
   }catch(e){ console.error("Contact form error:",e) }
-  if(saved) sendContactEmail(name,email,topic,text);
-  S.cSent={saved,name,email,topic,subject,body};
+  sendContactEmail(name,email,topic,text);
+  S.cSent={saved:true,name,email,topic,subject,body};
   if(saved) S.cDraft=null;
   render(); window.scrollTo(0,0);
 }
