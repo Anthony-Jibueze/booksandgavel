@@ -1183,6 +1183,11 @@ section.sec.alt{border-block:1px solid var(--line)}
 .admin-msg{padding:12px 16px;border-radius:var(--r);margin-bottom:20px;font-size:14px}
 .admin-msg.ok{background:var(--okbg);color:var(--ok)}
 .admin-msg.err{background:var(--badbg);color:var(--bad)}
+input[type="file"].admin-file-raw{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.admin-file-label{display:inline-flex;align-items:center;gap:10px;cursor:pointer;max-width:100%}
+.admin-file-btn{display:inline-flex;align-items:center;padding:7px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;flex-shrink:0;user-select:none}
+.admin-file-label:hover .admin-file-btn{background:var(--sunk)}
+.admin-file-name{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.admin-grid,.admin-grid.three{grid-template-columns:1fr}}
 </style>
 
@@ -1730,7 +1735,7 @@ async function uploadCover(bookId,file){
   return data.publicUrl;
 }
 async function uploadDigitalFile(bookId,file){
-  const path=bookId+".pdf";
+  const path=bookId+"/"+file.name;
   const {error}=await SB.storage.from("books").upload(path,file,{upsert:true,contentType:"application/pdf"});
   if(error){ console.error("Digital file upload:",error); return null }
   return path;
@@ -2888,10 +2893,14 @@ function adminEditView(){
       <div class="admin-cover-row">
         ${b.cover_url?`<img src="${esc(b.cover_url)}" id="adminCoverPreview" alt="">`:'<div class="nocover" id="adminCoverPreview">No cover</div>'}
         <div style="min-width:0">
-          <div class="admin-label" style="margin-bottom:4px">Cover image</div>
-          <input type="file" id="adminCoverFile" accept="image/jpeg,image/png,image/webp">
+          <div class="admin-label" style="margin-bottom:8px">Cover image</div>
+          <label class="admin-file-label">
+            <input type="file" id="adminCoverFile" class="admin-file-raw" accept="image/jpeg,image/png,image/webp">
+            <span class="admin-file-btn">Choose image…</span>
+            <span class="admin-file-name" id="adminCoverFileName">No file chosen</span>
+          </label>
           <input type="hidden" id="adminCoverUrl" value="${esc(b.cover_url||'')}">
-          <p style="font-size:13px;color:var(--muted);margin-top:6px">JPEG or PNG, ideally 400×560 px. Upload replaces the current cover.</p>
+          <p style="font-size:13px;color:var(--muted);margin-top:8px">JPEG or PNG, ideally 400×560 px. Upload replaces the current cover.</p>
         </div>
       </div>
 
@@ -2923,13 +2932,20 @@ function adminEditView(){
         <input name="hook" value="${esc(b.hook||'')}"></label>
 
       <h3 style="margin:8px 0 12px">Digital file (PDF)</h3>
-      <div style="background:var(--bg2,#f7f7f7);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:4px">
+      <div style="background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:4px">
         ${b.file_path
-          ? `<p style="font-size:14px;margin:0 0 10px">Current file: <code style="background:var(--line);padding:2px 6px;border-radius:4px">${esc(b.file_path)}</code></p>`
-          : `<p style="font-size:14px;color:var(--muted);margin:0 0 10px">No digital file uploaded yet.</p>`}
-        <input type="file" id="adminDigitalFile" accept="application/pdf">
+          ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+              <code style="background:var(--line);padding:3px 8px;border-radius:4px;font-size:13px">${esc(b.file_path.split("/").pop())}</code>
+              <button type="button" class="btn sm" data-adminviewfile="${esc(b.file_path)}">View ↗</button>
+             </div>`
+          : `<p style="font-size:14px;color:var(--muted);margin:0 0 12px">No digital file uploaded yet.</p>`}
+        <label class="admin-file-label">
+          <input type="file" id="adminDigitalFile" class="admin-file-raw" accept="application/pdf">
+          <span class="admin-file-btn">Choose PDF…</span>
+          <span class="admin-file-name" id="adminDigitalFileName">No file chosen</span>
+        </label>
         <input type="hidden" id="adminFilePath" value="${esc(b.file_path||'')}">
-        <p style="font-size:13px;color:var(--muted);margin-top:8px;margin-bottom:0">PDF only. Upload replaces any existing file. Stored privately — buyers get a time-limited download link.</p>
+        <p style="font-size:13px;color:var(--muted);margin-top:10px;margin-bottom:0">PDF only. Upload replaces any existing file. Stored privately — buyers get a time-limited download link.</p>
       </div>
 
       <h3 style="margin:16px 0 12px">Visibility</h3>
@@ -4279,6 +4295,12 @@ document.addEventListener("click",async e=>{
   if(d.star){ S.fbDraft.rating=+d.star; S.fbDraft.text=$("#fbText").value; render(); return }
   if(d.delpost){ savePosts(myPosts().filter(p=>p.at!==+d.delpost)); render(); toast("Feedback deleted"); return }
   if(d.adminedit!==undefined){ S.adminEdit=d.adminedit||null; S.adminMsg=null; render(); return }
+  if(d.adminviewfile){
+    const {data,error}=await SB.storage.from("books").createSignedUrl(d.adminviewfile,300);
+    if(data?.signedUrl) window.open(data.signedUrl,"_blank");
+    else toast("Could not generate a link — check the file exists in the books bucket");
+    return;
+  }
   if(d.act==="auth"){ openAuth(); return }
   if(d.act==="signout"){ await SB.auth.signOut(); closeOverlay(); return }
   if(d.act==="auth-back"){ S.authStep=null; S.view==="signup"?render():openModal(authModalHTML()); return }
@@ -4303,6 +4325,12 @@ document.addEventListener("change",e=>{
     const url=URL.createObjectURL(file);
     const prev=document.getElementById("adminCoverPreview");
     if(prev){ if(prev.tagName==="IMG"){ prev.src=url } else { const img=document.createElement("img"); img.src=url; img.id="adminCoverPreview"; img.alt=""; prev.replaceWith(img) } }
+    const nameEl=document.getElementById("adminCoverFileName"); if(nameEl) nameEl.textContent=file.name;
+    return;
+  }
+  if(t.id==="adminDigitalFile"){
+    const file=t.files[0]; if(!file) return;
+    const nameEl=document.getElementById("adminDigitalFileName"); if(nameEl) nameEl.textContent=file.name;
     return;
   }
 });
