@@ -1613,6 +1613,22 @@ const SB = supabase.createClient(
   "https://tktombggqndonleapuev.supabase.co",
   "sb_publishable_M0xHrNccoUDUt4wULS9-Og_05UIa4hV"
 );
+const RESEND_KEY = "re_PyLVhihW_GnyTSvxnnFq5QkfMFr8eM3vV";
+async function sendContactEmail(name, email, topic, text){
+  try{
+    await fetch("https://api.resend.com/emails",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+RESEND_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({
+        from:"Books & Gavel <noreply@booksandgavel.com>",
+        to:["mail@booksandgavel.com"],
+        reply_to:email,
+        subject:`New message: ${topic} – from ${name}`,
+        html:`<p><strong>Name:</strong> ${name}</p><p><strong>Email:</strong> ${email}</p><p><strong>Topic:</strong> ${topic}</p><hr><p>${text.replace(/\n/g,"<br>")}</p>`
+      })
+    });
+  }catch(e){ console.error("Email send error:",e) }
+}
 
 /* ---------------- State and storage ---------------- */
 const S = {view:"home",bookId:null,ch:0,tab:"read",pub:"all",subject:"All",q:"",sort:"featured",fmt:{},
@@ -1878,6 +1894,7 @@ async function sendContact(){
     saved=!error;
     if(error) console.error("Contact form error:",error);
   }catch(e){ console.error("Contact form error:",e) }
+  if(saved) sendContactEmail(name,email,topic,text);
   S.cSent={saved,name,email,topic,subject,body};
   if(saved) S.cDraft=null;
   render(); window.scrollTo(0,0);
