@@ -1614,6 +1614,44 @@ const SB = supabase.createClient(
   "sb_publishable_M0xHrNccoUDUt4wULS9-Og_05UIa4hV"
 );
 const RESEND_KEY = "re_PyLVhihW_GnyTSvxnnFq5QkfMFr8eM3vV";
+
+async function loadBooks(){
+  try{
+    const {data,error}=await SB.from("books").select(
+      "id,title,author,subject,description,edition,price_print,price_digital,price_bundle,isbn_hardback,isbn_softback,isbn_ebook,cover_url,file_path,color,hook,series,soon,hidden,preorder,pages,code"
+    ).order("sort_order");
+    if(error||!data||!data.length) return;
+    data.forEach(row=>{
+      const b=BOOKS.find(x=>x.id===row.id);
+      if(!b) return;
+      if(row.title)      b.title=row.title;
+      if(row.author)     b.author=row.author;
+      if(row.subject)    b.subject=row.subject;
+      if(row.description)b.desc=row.description;
+      if(row.edition)    b.ed=row.edition;
+      if(row.cover_url)  b.img=row.cover_url;
+      if(row.color)      b.color=row.color;
+      if(row.hook)       b.hook=row.hook;
+      if(row.code)       b.code=row.code;
+      if(row.pages)      b.pages=row.pages;
+      if(row.file_path)  b.filePath=row.file_path;
+      if(row.preorder)   b.preorder=row.preorder;
+      b.soon=!!row.soon;
+      b.hidden=!!row.hidden;
+      b.price={
+        ...(row.price_print  !=null?{print: row.price_print} :{}),
+        ...(row.price_digital!=null?{digital:row.price_digital}:{}),
+        ...(row.price_bundle !=null?{bundle: row.price_bundle} :{})
+      };
+      const isbns={};
+      if(row.isbn_hardback) isbns.hardback=row.isbn_hardback;
+      if(row.isbn_softback) isbns.softback=row.isbn_softback;
+      if(row.isbn_ebook)    isbns.ebook   =row.isbn_ebook;
+      if(Object.keys(isbns).length) b.isbns=isbns;
+    });
+    render();
+  }catch(e){ console.error("loadBooks:",e) }
+}
 async function sendContactEmail(name, email, topic, text){
   try{
     await fetch("https://api.resend.com/emails",{
@@ -4205,6 +4243,7 @@ startSlider();
       history.replaceState({},"",location.pathname||"/");
   }
   render();
+  loadBooks();
   initCaps();
 })();
 
