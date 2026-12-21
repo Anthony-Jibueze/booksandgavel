@@ -2937,6 +2937,7 @@ function adminEditView(){
           ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
               <code style="background:var(--line);padding:3px 8px;border-radius:4px;font-size:13px">${esc(b.file_path.split("/").pop())}</code>
               <button type="button" class="btn sm" data-adminviewfile="${esc(b.file_path)}">View ↗</button>
+              <button type="button" class="btn sm" style="color:var(--bad)" data-adminremovefile="${esc(b.id)}">Remove</button>
              </div>`
           : `<p style="font-size:14px;color:var(--muted);margin:0 0 12px">No digital file uploaded yet.</p>`}
         <label class="admin-file-label">
@@ -4300,6 +4301,18 @@ document.addEventListener("click",async e=>{
     if(data?.signedUrl) window.open(data.signedUrl,"_blank");
     else toast("Could not generate a link — check the file exists in the books bucket");
     return;
+  }
+  if(d.adminremovefile){
+    const bookId=d.adminremovefile;
+    const row=S.adminBooks?.find(x=>x.id===bookId); if(!row||!row.file_path) return;
+    if(!confirm(`Remove "${row.file_path.split("/").pop()}" from ${row.title}? This cannot be undone.`)) return;
+    await SB.storage.from("books").remove([row.file_path]);
+    await SB.from("books").update({file_path:null,updated_at:new Date().toISOString()}).eq("id",bookId);
+    const b=BOOKS.find(x=>x.id===bookId); if(b) b.filePath=null;
+    const {data}=await SB.from("books").select("*").order("sort_order");
+    if(data) S.adminBooks=data;
+    S.adminMsg={ok:true,text:"File removed."};
+    render(); return;
   }
   if(d.act==="auth"){ openAuth(); return }
   if(d.act==="signout"){ await SB.auth.signOut(); closeOverlay(); return }
