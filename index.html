@@ -13,6 +13,7 @@
 <meta name="twitter:image" content="https://booksandgavel.com/og-image.jpg">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://js.paystack.co/v1/inline.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Source+Sans+3:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
 <style>
@@ -1637,6 +1638,7 @@ const SB = supabase.createClient(
   "https://tktombggqndonleapuev.supabase.co",
   "sb_publishable_M0xHrNccoUDUt4wULS9-Og_05UIa4hV"
 );
+const PAYSTACK_KEY = "pk_test_a36cbdd9626b2fb4c6f580fc45225b6c5e01b9ca";
 
 async function loadBooks(){
   try{
@@ -3656,16 +3658,52 @@ function openCheckout(){
   const needsShip=S.cart.some(it=>it.fmt!=="digital");
   openModal(`${X}<h2>Checkout</h2><p style="color:var(--muted)">${S.cart.length} item${S.cart.length>1?"s":""} · <b>${fmtMoney(total)}</b></p>
   <form id="checkoutForm">
-    ${needsShip?`<div class="field"><label for="coAddr">Delivery address</label><input type="text" id="coAddr" required placeholder="Street, city"></div>
-    <div class="two"><div class="field"><label for="coPhone">Phone</label><input type="text" id="coPhone" placeholder="For the courier"></div><div class="field"><label for="coShip">Delivery</label><select id="coShip"><option>Standard (3–5 days)</option><option>Campus pick-up</option></select></div></div>`:""}
-    <div class="paynote"><b>Payment.</b> This demonstration does not take payment. On the live site this step hands over to a payment provider (card, mobile money or bank transfer).</div>
-    <button class="btn primary block">Place demonstration order</button></form>`);
+    ${needsShip?`<div class="field"><label for="coAddr">Delivery address</label><input type="text" id="coAddr" required placeholder="Street, city, state"></div>
+    <div class="two"><div class="field"><label for="coPhone">Phone</label><input type="text" id="coPhone" required placeholder="For the courier"></div></div>`:""}
+    <button class="btn primary block" type="submit">Pay ${fmtMoney(total)}</button>
+  </form>`);
 }
 function placeOrder(){
-  const got=[], off=[], pre=[...new Set(S.cart.filter(it=>it.fmt!=="digital"&&byId(it.id).preorder).map(it=>byId(it.id).title))];
-  S.cart.forEach(it=>{ if(it.fmt!=="print"){ S.lib.owned[it.id]={digital:true,via:"purchase",at:Date.now()}; (byId(it.id).chapters?got:off).push(byId(it.id).title) } });
-  S.cart=[]; ls.set("bg_cart",S.cart); saveLib(); render();
-  openModal(`${X}<h2>Order placed</h2><p>Thank you, ${esc(S.me.name)}.</p>${got.length?`<p>Digital access is active for <b>${got.map(esc).join(", ")}</b>.</p><button class="btn primary" data-go="library">Go to My Library</button>`:off.length?`<p>Your demonstration order is recorded. Online reading for <b>${off.map(esc).join(", ")}</b> is not part of this demonstration.</p>`:`<p>Your print order is confirmed. You'll find the companion access code inside the cover.</p>`}${pre.length?`<p>Pre-ordered: <b>${pre.map(esc).join(", ")}</b>. Your copy will be sent when the book is published.</p>`:""}`);
+  const needsShip=S.cart.some(it=>it.fmt!=="digital");
+  const addr=($("#coAddr")?.value||"").trim();
+  const phone=($("#coPhone")?.value||"").trim();
+  if(needsShip&&!addr){ toast("Enter a delivery address"); return }
+  if(needsShip&&!phone){ toast("Enter a phone number for the courier"); return }
+  const total=S.cart.reduce((s,it)=>s+byId(it.id).price[it.fmt]*it.qty,0);
+  const ref="bg-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);
+  const cartSnapshot=[...S.cart];
+  closeOverlay();
+  if(typeof PaystackPop==="undefined"){ toast("Payment could not load. Check your connection and try again."); return }
+  const handler=PaystackPop.setup({
+    key:PAYSTACK_KEY,
+    email:S.me.email,
+    amount:total*100,
+    currency:"NGN",
+    ref:ref,
+    metadata:{name:S.me.name,addr,phone},
+    callback:async function(response){ await verifyAndComplete(response.reference,cartSnapshot,addr,phone); },
+    onClose:function(){ toast("Payment cancelled. Your cart is still saved."); }
+  });
+  handler.openIframe();
+}
+async function verifyAndComplete(reference,cartItems,addr,phone){
+  toast("Verifying payment…");
+  try{
+    const r=await fetch("/api/verify-payment",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({reference,cart:cartItems,addr,phone,userId:S.me.id})});
+    const result=await r.json();
+    if(!result.ok){ toast("Payment could not be verified. Please contact us with reference: "+reference); return }
+    const got=[],off=[],pre=[];
+    cartItems.forEach(it=>{
+      if(it.fmt!=="print"){ S.lib.owned[it.id]={digital:true,via:"purchase",at:Date.now(),ref:reference}; (byId(it.id).chapters?got:off).push(byId(it.id).title); }
+      if(it.fmt!=="digital"&&byId(it.id)?.preorder) pre.push(byId(it.id).title);
+    });
+    S.cart=[]; ls.set("bg_cart",S.cart); saveLib(); render();
+    openModal(`${X}<h2>Payment confirmed</h2><p>Thank you, ${esc(S.me.name)}.</p>
+      ${got.length?`<p>Digital access is now active for <b>${got.map(esc).join(", ")}</b>.</p><button class="btn primary" data-go="library">Go to My Library</button>`:""}
+      ${off.length?`<p>Your order for <b>${off.map(esc).join(", ")}</b> is confirmed.</p>`:""}
+      ${pre.length?`<p>Pre-ordered: <b>${pre.map(esc).join(", ")}</b>. Your copy will be sent when published.</p>`:""}`);
+  }catch(e){ console.error("Payment verification error:",e); toast("Something went wrong. Please contact us with reference: "+reference); }
 }
 function openMaterial(i){
   const m=byId(S.bookId).chapters[S.ch].mats[i];
