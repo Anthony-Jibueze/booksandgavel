@@ -3467,7 +3467,7 @@ function viewBook(){
       :`<div class="bksec"><p style="color:var(--muted)">This is a partner publisher's title, sold in print. Digital companion features are available on Books &amp; Gavel titles.</p></div>`}`}
     </div>
     <div class="buycol"><div class="buy">
-      ${owned?`<div class="own-box"><b>In your library</b><span style="font-size:14.5px">Digital access is active for your account.</span><button class="btn primary" data-read="${b.id}">Open reader</button></div>`:""}
+      ${owned?`<div class="own-box"><b>In your library</b><span style="font-size:14.5px">Digital access is active for your account.</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-read="${b.id}">Open reader</button>${b.filePath?`<button class="btn" data-downloadbook="${b.id}">Download PDF</button>`:""}</div></div>`:""}
       ${b.demo?`<h3>Print edition coming soon</h3><p style="color:var(--muted);font-size:15px">Read the book in the page-turning reader. No account is needed.</p><button class="btn primary block" data-demo="${b.id}">Read the book</button>`:b.soon?`<h3>Coming soon</h3><p style="color:var(--muted);font-size:15px">This title is in preparation. Formats, price and publication date will be announced here.</p>`:`<h3>${b.preorder?"Pre-order":"Choose a format"}</h3>${b.preorder?`<p class="hint" style="margin:0 0 4px">Expected ${esc(b.preorder)}. Print copies are sent as soon as the book is published; digital access starts straight away.</p>`:""}
       <div class="formats">${fmts.map(f=>`<label class="fmt"><input type="radio" name="fmt" value="${f}" ${f===sel?"checked":""} data-fmt="${b.id}">
         <span><b>${FORMAT_LABEL[f]}</b><small>${f==="print"?"Delivered to your address":f==="digital"?"Instant online access with tests and materials":"The printed book plus full companion access"}</small></span>
@@ -3498,7 +3498,7 @@ function viewLibrary(){
       return `<div class="libcard">${cover(b,10)}<div style="min-width:0"><h3>${esc(b.title)}</h3><div style="color:var(--muted);font-size:14.5px">${esc(b.author)}</div>
       <div class="bar"><i style="width:${Math.round((p+1)/b.chapters.length*100)}%"></i></div>
       <div style="font-size:14px;color:var(--muted)">Chapter ${p+1} of ${b.chapters.length} · ${done} test${done===1?"":"s"} taken</div>
-      <div class="acts"><button class="btn primary sm" data-read="${id}">Continue reading</button><button class="btn sm" data-book="${id}">Details</button></div></div></div>`}).join("")}</div>`
+      <div class="acts"><button class="btn primary sm" data-read="${id}">Continue reading</button>${b.filePath?`<button class="btn sm" data-downloadbook="${id}">Download PDF</button>`:""}<button class="btn sm" data-book="${id}">Details</button></div></div></div>`}).join("")}</div>`
     :`<div class="empty"><h3>No titles yet</h3><p>Buy digital access or a bundle, or check the PVN in your print copy.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn primary" data-go="catalogue" data-pub="bg">Browse titles</button><button class="btn" data-act="redeem">Redeem a code</button></div></div>`}
   </div></section>`;
 }
@@ -4295,6 +4295,16 @@ document.addEventListener("click",async e=>{
   if(d.mat){ openMaterial(+d.mat); return }
   if(d.star){ S.fbDraft.rating=+d.star; S.fbDraft.text=$("#fbText").value; render(); return }
   if(d.delpost){ savePosts(myPosts().filter(p=>p.at!==+d.delpost)); render(); toast("Feedback deleted"); return }
+  if(d.downloadbook){
+    const b=byId(d.downloadbook);
+    if(!b?.filePath){ toast("No file is available for this title yet"); return }
+    if(!owns(b.id)){ toast("You need digital access to download this title"); return }
+    toast("Preparing your download…");
+    const {data,error}=await SB.storage.from("books").createSignedUrl(b.filePath,3600);
+    if(data?.signedUrl) window.open(data.signedUrl,"_blank");
+    else toast("Could not generate a download link. Please try again.");
+    return;
+  }
   if(d.adminedit!==undefined){ S.adminEdit=d.adminedit||null; S.adminMsg=null; render(); return }
   if(d.adminviewfile){
     const {data,error}=await SB.storage.from("books").createSignedUrl(d.adminviewfile,300);
