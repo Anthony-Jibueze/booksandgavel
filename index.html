@@ -1729,6 +1729,12 @@ async function uploadCover(bookId,file){
   const {data}=SB.storage.from("covers").getPublicUrl(path);
   return data.publicUrl;
 }
+async function uploadDigitalFile(bookId,file){
+  const path=bookId+".pdf";
+  const {error}=await SB.storage.from("books").upload(path,file,{upsert:true,contentType:"application/pdf"});
+  if(error){ console.error("Digital file upload:",error); return null }
+  return path;
+}
 async function handleAdminSave(form){
   const id=form.dataset.bookid;
   let coverUrl=document.getElementById("adminCoverUrl")?.value||null;
@@ -1739,6 +1745,14 @@ async function handleAdminSave(form){
     if(!url){ toast("Cover upload failed — check your storage bucket"); return }
     coverUrl=url;
   }
+  let filePath=document.getElementById("adminFilePath")?.value||null;
+  const fd2=document.getElementById("adminDigitalFile");
+  if(fd2?.files?.length){
+    toast("Uploading PDF…");
+    const path=await uploadDigitalFile(id,fd2.files[0]);
+    if(!path){ toast("PDF upload failed — check your storage bucket"); return }
+    filePath=path;
+  }
   const fd=new FormData(form);
   const num=k=>fd.get(k)!==""&&fd.get(k)!=null?Number(fd.get(k)):null;
   const str=k=>(fd.get(k)||"").trim()||null;
@@ -1748,7 +1762,8 @@ async function handleAdminSave(form){
     isbn_hardback:str("isbn_hardback"),isbn_softback:str("isbn_softback"),isbn_ebook:str("isbn_ebook"),
     description:str("description"),hook:str("hook"),
     soon:fd.has("soon"),hidden:fd.has("hidden"),
-    ...(coverUrl?{cover_url:coverUrl}:{})
+    ...(coverUrl?{cover_url:coverUrl}:{}),
+    ...(filePath?{file_path:filePath}:{})
   };
   await saveBook(id,fields);
 }
@@ -2907,7 +2922,17 @@ function adminEditView(){
       <label class="admin-label">Hook (short marketing line)
         <input name="hook" value="${esc(b.hook||'')}"></label>
 
-      <h3 style="margin:8px 0 12px">Visibility</h3>
+      <h3 style="margin:8px 0 12px">Digital file (PDF)</h3>
+      <div style="background:var(--bg2,#f7f7f7);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:4px">
+        ${b.file_path
+          ? `<p style="font-size:14px;margin:0 0 10px">Current file: <code style="background:var(--line);padding:2px 6px;border-radius:4px">${esc(b.file_path)}</code></p>`
+          : `<p style="font-size:14px;color:var(--muted);margin:0 0 10px">No digital file uploaded yet.</p>`}
+        <input type="file" id="adminDigitalFile" accept="application/pdf">
+        <input type="hidden" id="adminFilePath" value="${esc(b.file_path||'')}">
+        <p style="font-size:13px;color:var(--muted);margin-top:8px;margin-bottom:0">PDF only. Upload replaces any existing file. Stored privately — buyers get a time-limited download link.</p>
+      </div>
+
+      <h3 style="margin:16px 0 12px">Visibility</h3>
       <div style="display:flex;flex-direction:column;gap:10px;font-size:15px">
         <label style="display:flex;gap:10px;align-items:center;cursor:pointer">
           <input type="checkbox" name="soon" ${b.soon?"checked":""}> Mark as forthcoming (shows "Coming soon", hides price)</label>
