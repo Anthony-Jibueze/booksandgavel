@@ -1166,6 +1166,24 @@ section.sec.alt{border-block:1px solid var(--line)}
 .rlisten{margin:0 0 14px}
 .post-listen{margin:0 0 20px}
 @media (prefers-reduced-motion:reduce){.skip{transition:none}}
+/* ---- Admin panel ---- */
+.admintbl{width:100%;border-collapse:collapse;font-size:14px}
+.admintbl th,.admintbl td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+.admintbl th{font-weight:600;background:var(--sunk);font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.admintbl tr:hover td{background:var(--sunk)}
+.admintbl tr.muted td{opacity:.45}
+.admin-label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:14px}
+.admin-label input,.admin-label textarea,.admin-label select{display:block;width:100%;margin-top:5px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink);font:inherit;font-size:15px}
+.admin-label input:focus,.admin-label textarea:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:transparent}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+.admin-grid.three{grid-template-columns:repeat(3,1fr)}
+.admin-cover-row{display:flex;gap:16px;align-items:flex-start;margin-bottom:24px;padding:16px;background:var(--sunk);border-radius:var(--r)}
+.admin-cover-row img{width:72px;height:100px;object-fit:cover;border-radius:4px;flex-shrink:0}
+.admin-cover-row .nocover{width:72px;height:100px;background:var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);text-align:center;flex-shrink:0}
+.admin-msg{padding:12px 16px;border-radius:var(--r);margin-bottom:20px;font-size:14px}
+.admin-msg.ok{background:var(--okbg);color:var(--ok)}
+.admin-msg.err{background:var(--badbg);color:var(--bad)}
+@media(max-width:640px){.admin-grid,.admin-grid.three{grid-template-columns:1fr}}
 </style>
 
 <!-- Books & Gavel monogram, from the identity sheet. Disc and ring take --ink/--ring; letters take --cut. -->
@@ -1207,6 +1225,7 @@ section.sec.alt{border-block:1px solid var(--line)}
     <button data-go="news" data-nav="news" data-mega="news" aria-haspopup="true" aria-expanded="false" aria-controls="mega-news">News &amp; Events<svg class="mgc" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button data-go="blog" data-nav="blog">Blog</button>
     <button data-go="contact" data-nav="contact">Contact</button>
+    <button data-go="admin" data-nav="admin" id="adminNavBtn" style="display:none">Admin</button>
   </nav>
   <div id="mega"></div>
 </header>
@@ -1658,6 +1677,82 @@ async function loadBooks(){
     render();
   }catch(e){ console.error("loadBooks:",e) }
 }
+/* ---------------- Admin ---------------- */
+async function loadAdminData(){
+  if(!S.me){ go("home"); return }
+  try{
+    const {data:prof}=await SB.from("profiles").select("is_admin").eq("id",S.me.id).single();
+    S.isAdmin=!!(prof&&prof.is_admin);
+  }catch(e){ S.isAdmin=false }
+  if(!S.isAdmin){ go("home"); toast("Access denied"); return }
+  const {data,error}=await SB.from("books").select("*").order("sort_order");
+  if(!error&&data) S.adminBooks=data;
+  render();
+}
+async function saveBook(id,fields){
+  S.adminSaving=true; render();
+  const {error}=await SB.from("books").update({...fields,updated_at:new Date().toISOString()}).eq("id",id);
+  S.adminSaving=false;
+  if(error){ S.adminMsg={ok:false,text:"Save failed: "+error.message}; render(); return }
+  /* Mirror changes into the in-memory BOOKS array so the shop reflects them immediately */
+  const b=BOOKS.find(x=>x.id===id);
+  if(b){
+    if(fields.title!=null)       b.title=fields.title;
+    if(fields.author!=null)      b.author=fields.author;
+    if(fields.subject!=null)     b.subject=fields.subject;
+    if(fields.edition!=null)     b.ed=fields.edition;
+    if(fields.description!=null) b.desc=fields.description;
+    if(fields.hook!=null)        b.hook=fields.hook;
+    if(fields.cover_url)         b.img=fields.cover_url;
+    b.soon=!!fields.soon; b.hidden=!!fields.hidden;
+    b.price={
+      ...(fields.price_print  !=null?{print:  fields.price_print}  :{}),
+      ...(fields.price_digital!=null?{digital:fields.price_digital}:{}),
+      ...(fields.price_bundle !=null?{bundle: fields.price_bundle} :{})
+    };
+    const isbns={};
+    if(fields.isbn_hardback) isbns.hardback=fields.isbn_hardback;
+    if(fields.isbn_softback) isbns.softback=fields.isbn_softback;
+    if(fields.isbn_ebook)    isbns.ebook   =fields.isbn_ebook;
+    if(Object.keys(isbns).length) b.isbns=isbns;
+  }
+  const {data}=await SB.from("books").select("*").order("sort_order");
+  if(data) S.adminBooks=data;
+  S.adminMsg={ok:true,text:"Changes saved."}; S.adminEdit=null;
+  render();
+}
+async function uploadCover(bookId,file){
+  const ext=(file.name.split(".").pop()||"jpg").toLowerCase();
+  const path=bookId+"."+ext;
+  const {error}=await SB.storage.from("covers").upload(path,file,{upsert:true,contentType:file.type});
+  if(error){ console.error("Cover upload:",error); return null }
+  const {data}=SB.storage.from("covers").getPublicUrl(path);
+  return data.publicUrl;
+}
+async function handleAdminSave(form){
+  const id=form.dataset.bookid;
+  let coverUrl=document.getElementById("adminCoverUrl")?.value||null;
+  const fi=document.getElementById("adminCoverFile");
+  if(fi?.files?.length){
+    toast("Uploading cover…");
+    const url=await uploadCover(id,fi.files[0]);
+    if(!url){ toast("Cover upload failed — check your storage bucket"); return }
+    coverUrl=url;
+  }
+  const fd=new FormData(form);
+  const num=k=>fd.get(k)!==""&&fd.get(k)!=null?Number(fd.get(k)):null;
+  const str=k=>(fd.get(k)||"").trim()||null;
+  const fields={
+    title:str("title"),author:str("author"),subject:str("subject"),edition:str("edition"),
+    price_print:num("price_print"),price_digital:num("price_digital"),price_bundle:num("price_bundle"),
+    isbn_hardback:str("isbn_hardback"),isbn_softback:str("isbn_softback"),isbn_ebook:str("isbn_ebook"),
+    description:str("description"),hook:str("hook"),
+    soon:fd.has("soon"),hidden:fd.has("hidden"),
+    ...(coverUrl?{cover_url:coverUrl}:{})
+  };
+  await saveBook(id,fields);
+}
+
 async function sendContactEmail(name, email, topic, text){
   try{
     await fetch("https://api.resend.com/emails",{
@@ -1677,7 +1772,8 @@ async function sendContactEmail(name, email, topic, text){
 /* ---------------- State and storage ---------------- */
 const S = {view:"home",bookId:null,ch:0,tab:"read",pub:"all",subject:"All",q:"",sort:"featured",fmt:{},
   me:null, lib:{owned:{},progress:{},scores:{}}, cart:[], fb:{}, fbDraft:{rating:0,kind:"Comment"}, answers:{}, graded:{}, readSize:19,
-  authStep:null, authEmail:"", authName:""};
+  authStep:null, authEmail:"", authName:"",
+  isAdmin:false, adminBooks:null, adminEdit:null, adminMsg:null, adminSaving:false};
 const cap = {db:null,user:null,uid:null,dbWritable:true};
 const ls = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 S.cart = ls.get("bg_cart",[]).filter(i=>BOOKS.some(b=>b.id===i.id));
@@ -2730,6 +2826,104 @@ document.addEventListener("submit",async e=>{
 });
 
 /* ---------------- Router ---------------- */
+/* ---------------- Admin views ---------------- */
+function viewAdmin(){
+  if(!S.me) return `${pagehead([["Home","home"],["Admin"]],"Admin panel","")}
+    <div class="wrap" style="padding:48px 0"><p>Please <button class="btn sm" data-act="auth">sign in</button> to access the admin panel.</p></div>`;
+  if(S.adminBooks===null){ loadAdminData();
+    return `${pagehead([["Home","home"],["Admin"]],"Admin panel","")}
+    <div class="wrap" style="padding:48px 0"><p style="color:var(--muted)">Loading…</p></div>`; }
+  if(!S.isAdmin) return `${pagehead([["Home","home"],["Admin"]],"Admin panel","")}
+    <div class="wrap" style="padding:48px 0"><p>Access denied.</p></div>`;
+  return S.adminEdit ? adminEditView() : adminListView();
+}
+function adminListView(){
+  const books=S.adminBooks;
+  const msg=S.adminMsg;
+  return `${pagehead([["Home","home"],["Admin"]],"Admin panel","")}
+  <div class="wrap" style="padding-top:32px;padding-bottom:64px">
+    <div class="sec-head"><div><h2>Books</h2><p style="color:var(--muted)">${books.length} titles · click Edit to change a book</p></div></div>
+    ${msg?`<div class="admin-msg ${msg.ok?"ok":"err"}">${esc(msg.text)}</div>`:""}
+    <div style="overflow-x:auto">
+    <table class="admintbl">
+      <thead><tr><th>Title</th><th>Author</th><th>Print</th><th>Digital</th><th>Bundle</th><th>Status</th><th></th></tr></thead>
+      <tbody>${books.map(b=>`<tr class="${b.hidden?"muted":""}">
+        <td><b>${esc(b.title)}</b>${b.soon?` <span class="tag" style="font-size:11px">Forthcoming</span>`:""}</td>
+        <td style="color:var(--muted)">${esc(b.author)}</td>
+        <td>${b.price_print!=null?fmtMoney(b.price_print):"—"}</td>
+        <td>${b.price_digital!=null?fmtMoney(b.price_digital):"—"}</td>
+        <td>${b.price_bundle!=null?fmtMoney(b.price_bundle):"—"}</td>
+        <td>${b.hidden?'<span class="tag">Hidden</span>':'<span class="tag bg">Visible</span>'}</td>
+        <td><button class="btn sm" data-adminedit="${esc(b.id)}">Edit</button></td>
+      </tr>`).join("")}</tbody>
+    </table></div>
+  </div>`;
+}
+function adminEditView(){
+  const b=S.adminBooks.find(x=>x.id===S.adminEdit);
+  if(!b) return adminListView();
+  const msg=S.adminMsg;
+  return `${pagehead([["Home","home"],["Admin","admin"],["Edit"]],"Edit book","")}
+  <div class="wrap" style="padding-top:28px;padding-bottom:64px;max-width:740px">
+    <button class="btn sm" data-adminedit="" style="margin-bottom:20px">← Back to list</button>
+    <h2 style="margin-bottom:24px">${esc(b.title)}</h2>
+    ${msg?`<div class="admin-msg ${msg.ok?"ok":"err"}">${esc(msg.text)}</div>`:""}
+    <form id="adminEditForm" data-bookid="${esc(b.id)}">
+
+      <div class="admin-cover-row">
+        ${b.cover_url?`<img src="${esc(b.cover_url)}" id="adminCoverPreview" alt="">`:'<div class="nocover" id="adminCoverPreview">No cover</div>'}
+        <div style="min-width:0">
+          <div class="admin-label" style="margin-bottom:4px">Cover image</div>
+          <input type="file" id="adminCoverFile" accept="image/jpeg,image/png,image/webp">
+          <input type="hidden" id="adminCoverUrl" value="${esc(b.cover_url||'')}">
+          <p style="font-size:13px;color:var(--muted);margin-top:6px">JPEG or PNG, ideally 400×560 px. Upload replaces the current cover.</p>
+        </div>
+      </div>
+
+      <div class="admin-grid">
+        <label class="admin-label">Title<input name="title" value="${esc(b.title||'')}"></label>
+        <label class="admin-label">Author<input name="author" value="${esc(b.author||'')}"></label>
+        <label class="admin-label">Subject<input name="subject" value="${esc(b.subject||'')}"></label>
+        <label class="admin-label">Edition<input name="edition" value="${esc(b.edition||'')}"></label>
+      </div>
+
+      <h3 style="margin:8px 0 12px">Prices (₦)</h3>
+      <div class="admin-grid three">
+        <label class="admin-label">Print<input type="number" name="price_print" value="${b.price_print!=null?b.price_print:''}" min="0" step="1"></label>
+        <label class="admin-label">Digital<input type="number" name="price_digital" value="${b.price_digital!=null?b.price_digital:''}" min="0" step="1"></label>
+        <label class="admin-label">Bundle<input type="number" name="price_bundle" value="${b.price_bundle!=null?b.price_bundle:''}" min="0" step="1"></label>
+      </div>
+
+      <h3 style="margin:8px 0 12px">ISBNs</h3>
+      <div class="admin-grid three">
+        <label class="admin-label">Hardback<input name="isbn_hardback" value="${esc(b.isbn_hardback||'')}"></label>
+        <label class="admin-label">Softback<input name="isbn_softback" value="${esc(b.isbn_softback||'')}"></label>
+        <label class="admin-label">E-book<input name="isbn_ebook" value="${esc(b.isbn_ebook||'')}"></label>
+      </div>
+
+      <h3 style="margin:8px 0 12px">Details</h3>
+      <label class="admin-label" style="margin-bottom:12px">Description
+        <textarea name="description" rows="5" style="resize:vertical">${esc(b.description||'')}</textarea></label>
+      <label class="admin-label">Hook (short marketing line)
+        <input name="hook" value="${esc(b.hook||'')}"></label>
+
+      <h3 style="margin:8px 0 12px">Visibility</h3>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:15px">
+        <label style="display:flex;gap:10px;align-items:center;cursor:pointer">
+          <input type="checkbox" name="soon" ${b.soon?"checked":""}> Mark as forthcoming (shows "Coming soon", hides price)</label>
+        <label style="display:flex;gap:10px;align-items:center;cursor:pointer">
+          <input type="checkbox" name="hidden" ${b.hidden?"checked":""}> Hide from catalogue</label>
+      </div>
+
+      <div style="display:flex;gap:12px;margin-top:32px;padding-top:24px;border-top:1px solid var(--line)">
+        <button class="btn primary" type="submit" ${S.adminSaving?"disabled":""}>
+          ${S.adminSaving?"Saving…":"Save changes"}</button>
+        <button class="btn" type="button" data-adminedit="">Cancel</button>
+      </div>
+    </form>
+  </div>`;
+}
+
 function viewPrivacy(){
   return pagehead([["Home","home"],["Privacy Policy"]],"Privacy Policy","How Books & Gavel collects, uses and protects your personal information.")+`
   <section class="sec"><div class="wrap post-body">
@@ -2827,6 +3021,7 @@ function view(){
     case "keyhole": return viewKeyhole();
     case "privacy": return viewPrivacy();
     case "terms": return viewTerms();
+    case "admin": return viewAdmin();
     default: return viewHome();
   }
 }
@@ -2834,6 +3029,7 @@ function render(){
   $("#app").innerHTML = view();
   $("#cartCount").textContent = cartCount();
   $("#authBtn").textContent = S.me ? (S.me.real?S.me.name:"Sign out ("+S.me.name+")") : "Sign in";
+  const adminBtn=$("#adminNavBtn"); if(adminBtn) adminBtn.style.display=S.isAdmin?"":"none";
   const navOf = {keyhole:"catalogue",book:"catalogue",reader:"resources",library:"resources",companion:"resources",signup:"pvn",journal:"resources",nipc:"resources"};
   document.querySelectorAll("[data-nav]").forEach(b=>b.classList.toggle("on",b.dataset.nav===(navOf[S.view]||S.view)));
   if(S.view==="reader"){ FB.mount(); paintWatermark() }
@@ -3992,7 +4188,7 @@ function pathToState(path){
   if(p==="/bookstore/keyhole") return {view:"keyhole"};
   const mn=p.match(/^\/nipc\/(.+)$/);
   if(mn) return {view:"nipc",nipcId:mn[1],ntab:"report"};
-  const views=["about","services","resources","news","contact","pvn","signup","library","authors","journal","nipc","companion","privacy","terms"];
+  const views=["about","services","resources","news","contact","pvn","signup","library","authors","journal","nipc","companion","privacy","terms","admin"];
   for(const v of views){ if(p==="/"+v) return {view:v}; }
   return {view:"home"};
 }
@@ -4057,6 +4253,7 @@ document.addEventListener("click",async e=>{
   if(d.mat){ openMaterial(+d.mat); return }
   if(d.star){ S.fbDraft.rating=+d.star; S.fbDraft.text=$("#fbText").value; render(); return }
   if(d.delpost){ savePosts(myPosts().filter(p=>p.at!==+d.delpost)); render(); toast("Feedback deleted"); return }
+  if(d.adminedit!==undefined){ S.adminEdit=d.adminedit||null; S.adminMsg=null; render(); return }
   if(d.act==="auth"){ openAuth(); return }
   if(d.act==="signout"){ await SB.auth.signOut(); closeOverlay(); return }
   if(d.act==="auth-back"){ S.authStep=null; S.view==="signup"?render():openModal(authModalHTML()); return }
@@ -4076,6 +4273,13 @@ document.addEventListener("change",e=>{
   if(t.id==="fbKind"){ S.fbDraft.kind=t.value }
   if(t.id==="revKind"){ S.revDraft.kind=t.value }
   if(t.id==="ctTopic"&&S.cDraft){ S.cDraft.ctTopic=t.value }
+  if(t.id==="adminCoverFile"){
+    const file=t.files[0]; if(!file) return;
+    const url=URL.createObjectURL(file);
+    const prev=document.getElementById("adminCoverPreview");
+    if(prev){ if(prev.tagName==="IMG"){ prev.src=url } else { const img=document.createElement("img"); img.src=url; img.id="adminCoverPreview"; img.alt=""; prev.replaceWith(img) } }
+    return;
+  }
 });
 let qT; document.addEventListener("input",e=>{
   if(e.target.id==="catQ"){ clearTimeout(qT); qT=setTimeout(()=>{ S.q=e.target.value; render(); const s=$("#catQ"); s.focus(); s.setSelectionRange(s.value.length,s.value.length) },250) }
@@ -4101,6 +4305,7 @@ document.addEventListener("submit",async e=>{
   if(f.id==="revForm"){ const d=S.revDraft, text=(d.text||"").trim(); if(!text){ toast("Write your review or comment first"); return }
     const posts=[...myReviews(),{book:f.dataset.book,kind:d.kind,text,at:Date.now()}].slice(-300);
     const ok=await saveReviews(posts); S.revDraft={thumb:0,kind:REV_KINDS[0],text:""}; render(); if(ok) toast("Thank you. Your feedback is posted."); return }
+  if(f.id==="adminEditForm"){ await handleAdminSave(f); return }
   if(f.id==="checkoutForm"){ placeOrder(); return }
   if(f.id==="fbForm"){ const text=$("#fbText").value.trim(); if(!text){ toast("Write a comment or question first"); return }
     const posts=[...myPosts(),{book:S.bookId,ch:S.ch,text,rating:S.fbDraft.rating,kind:S.fbDraft.kind,at:Date.now()}].slice(-200);
