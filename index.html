@@ -3689,8 +3689,8 @@ async function placeOrder(){
       ref:ref,
       metadata:{name:S.me.name,addr,phone},
       callback:function(response){ verifyAndComplete(response.reference,cartSnapshot,addr,phone); },
-      onClose:async function(){
-        await SB.from("orders").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("reference",ref);
+      onClose:function(){
+        SB.from("orders").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("reference",ref);
         toast("Payment cancelled. Your cart is still saved.");
       }
     });
