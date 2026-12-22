@@ -3674,17 +3674,20 @@ function placeOrder(){
   const cartSnapshot=[...S.cart];
   closeOverlay();
   if(typeof PaystackPop==="undefined"){ toast("Payment could not load. Check your connection and try again."); return }
-  const handler=PaystackPop.setup({
-    key:PAYSTACK_KEY,
-    email:S.me.email,
-    amount:total*100,
-    currency:"NGN",
-    ref:ref,
-    metadata:{name:S.me.name,addr,phone},
-    callback:async function(response){ await verifyAndComplete(response.reference,cartSnapshot,addr,phone); },
-    onClose:function(){ toast("Payment cancelled. Your cart is still saved."); }
-  });
-  handler.openIframe();
+  if(!S.me?.email){ toast("Your account email is missing — please sign out and sign in again."); return }
+  try{
+    const handler=PaystackPop.setup({
+      key:PAYSTACK_KEY,
+      email:S.me.email,
+      amount:total*100,
+      currency:"NGN",
+      ref:ref,
+      metadata:{name:S.me.name,addr,phone},
+      callback:async function(response){ await verifyAndComplete(response.reference,cartSnapshot,addr,phone); },
+      onClose:function(){ toast("Payment cancelled. Your cart is still saved."); }
+    });
+    handler.openIframe();
+  }catch(err){ console.error("Paystack error:",err); toast("Payment could not open: "+err.message); }
 }
 async function verifyAndComplete(reference,cartItems,addr,phone){
   toast("Verifying payment…");
