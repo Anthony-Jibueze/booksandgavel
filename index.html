@@ -1798,6 +1798,7 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const $ = s => document.querySelector(s);
 let toastT; function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;announce(msg);clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2800)}
 const owns = id => BOOKS.some(b=>b.id===id&&b.chapters&&!b.demo) && !!S.lib.owned[id] && S.lib.owned[id].digital;
+const hasDigital = id => !!S.lib.owned[id] && !!S.lib.owned[id].digital;
 const BG = BOOKS.filter(b=>b.bg && b.chapters), SOON = BOOKS.filter(b=>b.soon), PARTNER = BOOKS.filter(b=>!b.bg);
 const HEADLINE = SOON.filter(b=>!(b.series==="keyhole"&&b.id!=="keyhole-ip"));
 
@@ -1873,7 +1874,7 @@ const cartCount = () => S.cart.reduce((n,i)=>n+i.qty,0);
 function card(b){
   return `<button class="card" data-book="${b.id}">
     ${cover(b)}
-    <div class="tags"><span class="tag ${b.bg?"bg":""}">${b.bg?"Books & Gavel":"Partner"}</span>${b.preorder?'<span class="tag">Pre-order</span>':""}${owns(b.id)?'<span class="tag own">In library</span>':""}</div>
+    <div class="tags"><span class="tag ${b.bg?"bg":""}">${b.bg?"Books & Gavel":"Partner"}</span>${b.preorder?'<span class="tag">Pre-order</span>':""}${hasDigital(b.id)?'<span class="tag own">In library</span>':""}</div>
     <h3>${esc(b.title)}</h3>
     <div class="meta">${esc(b.bg?b.author:b.subject+" · "+b.ed)}</div>
     <div class="row">${b.demo?'<span class="tag own">Read the book</span>':b.soon?'<span class="tag bg">Coming soon</span>':`<span class="price">${Object.keys(b.price).length>1?"From ":""}${fmtMoney(fromPrice(b))}</span>${b.chapters&&b.bg?'<span class="meta">+ companion</span>':""}`}</div>
@@ -3438,7 +3439,7 @@ function viewKeyhole(){
 function viewBook(){
   const b=byId(S.bookId); if(!b){S.view="catalogue";return viewCatalogue()}
   const fmts=Object.keys(b.price); const sel=S.fmt[b.id]||(b.price.bundle?"bundle":"print");
-  const owned=owns(b.id);
+  const owned=hasDigital(b.id);
   const q=(b.chapters||[]).reduce((n,c)=>n+c.quiz.length,0), m=(b.chapters||[]).reduce((n,c)=>n+c.mats.length,0);
   return `${pagehead([["Home","home"],["Catalogue","catalogue"],[b.subject]],b.title,(b.bg?(b.author==="Author to be announced"?"":"By ")+b.author+" · ":"")+b.ed,
     b.series==="keyhole"&&b.title.startsWith("Keyhole")?`<span class="khw">Keyh${KEYHOLE_O}le</span>${esc(b.title.slice(7))}`:"")}
@@ -3478,22 +3479,23 @@ function viewBook(){
 function viewLibrary(){
   const head = pagehead([["Home","home"],["My Library"]],"My Library",S.me?"Signed in as "+S.me.name+". Your titles, progress and scores.":"Your titles, reading progress and test scores.");
   if(!S.me) return `${head}<section class="sec"><div class="wrap"><div class="empty"><h3>Sign in to see your library</h3><p>Your titles, reading progress and test scores are kept with your account.</p><button class="btn primary" data-act="auth">Sign in</button></div></div></section>`;
-  const ids=Object.keys(S.lib.owned).filter(owns);
+  const ids=Object.keys(S.lib.owned).filter(hasDigital);
+  const readableIds=ids.filter(owns);
   const scores=Object.values(S.lib.scores);
-  const chaptersRead=ids.reduce((n,id)=>n+(S.lib.progress[id]||0)+1,0);
+  const chaptersRead=readableIds.reduce((n,id)=>n+(S.lib.progress[id]||0)+1,0);
   return `${head}<section class="sec"><div class="wrap">
     <div class="stats">
       <div class="stat"><b>${ids.length}</b><span>titles</span></div>
-      <div class="stat"><b>${ids.length?chaptersRead:0}</b><span>chapters opened</span></div>
+      <div class="stat"><b>${readableIds.length?chaptersRead:0}</b><span>chapters opened</span></div>
       <div class="stat"><b>${scores.length}</b><span>tests taken</span></div>
       <div class="stat"><b>${scores.length?Math.round(scores.reduce((a,b)=>a+b,0)/scores.length)+"%":"–"}</b><span>average best score</span></div>
     </div>
     <div class="sec-head"><div><h2>Your titles</h2></div><button class="btn" data-act="redeem">Check a PVN</button></div>
-    ${ids.length?`<div class="libgrid">${ids.map(id=>{const b=byId(id);const p=S.lib.progress[id]||0;const done=Object.keys(S.lib.scores).filter(k=>k.startsWith(id+":")).length;
+    ${ids.length?`<div class="libgrid">${ids.map(id=>{const b=byId(id);const hasComp=owns(id);const p=S.lib.progress[id]||0;const done=Object.keys(S.lib.scores).filter(k=>k.startsWith(id+":")).length;
       return `<div class="libcard">${cover(b,10)}<div style="min-width:0"><h3>${esc(b.title)}</h3><div style="color:var(--muted);font-size:14.5px">${esc(b.author)}</div>
-      <div class="bar"><i style="width:${Math.round((p+1)/b.chapters.length*100)}%"></i></div>
-      <div style="font-size:14px;color:var(--muted)">Chapter ${p+1} of ${b.chapters.length} · ${done} test${done===1?"":"s"} taken</div>
-      <div class="acts"><button class="btn primary sm" data-read="${id}">Continue reading</button>${b.filePath?`<button class="btn sm" data-downloadbook="${id}">Download PDF</button>`:""}<button class="btn sm" data-book="${id}">Details</button></div></div></div>`}).join("")}</div>`
+      ${hasComp?`<div class="bar"><i style="width:${Math.round((p+1)/b.chapters.length*100)}%"></i></div>
+      <div style="font-size:14px;color:var(--muted)">Chapter ${p+1} of ${b.chapters.length} · ${done} test${done===1?"":"s"} taken</div>`:`<div style="font-size:14px;color:var(--muted);margin:6px 0">Digital access active</div>`}
+      <div class="acts">${hasComp?`<button class="btn primary sm" data-read="${id}">Continue reading</button>`:""}${b.filePath?`<button class="btn ${hasComp?"":"primary"} sm" data-downloadbook="${id}">Download PDF</button>`:""}<button class="btn sm" data-book="${id}">Details</button></div></div></div>`}).join("")}</div>`
     :`<div class="empty"><h3>No titles yet</h3><p>Buy digital access or a bundle, or check the PVN in your print copy.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn primary" data-go="catalogue" data-pub="bg">Browse titles</button><button class="btn" data-act="redeem">Redeem a code</button></div></div>`}
   </div></section>`;
 }
@@ -4332,7 +4334,7 @@ document.addEventListener("click",async e=>{
   if(d.subject){ S.subject=d.subject; render(); return }
   if(d.clear!==undefined){ Object.assign(S,{pub:"all",subject:"All",q:""}); render(); return }
   if(d.add){ const fmt=S.fmt[d.add]||(byId(d.add).price.bundle?"bundle":"print");
-    if(fmt!=="print"&&owns(d.add)){ toast("You already have digital access to this title"); return }
+    if(fmt!=="print"&&hasDigital(d.add)){ toast("You already have digital access to this title"); return }
     const ex=S.cart.find(i=>i.id===d.add&&i.fmt===fmt); if(ex){ if(fmt!=="digital") ex.qty++ } else S.cart.push({id:d.add,fmt,qty:1});
     ls.set("bg_cart",S.cart); render(); openCart(); return }
   if(d.qty){ const [i,dv]=d.qty.split(":").map(Number); S.cart[i].qty=Math.max(1,S.cart[i].qty+dv); ls.set("bg_cart",S.cart); render(); openCart(); return }
@@ -4351,7 +4353,7 @@ document.addEventListener("click",async e=>{
   if(d.downloadbook){
     const b=byId(d.downloadbook);
     if(!b?.filePath){ toast("No file is available for this title yet"); return }
-    if(!owns(b.id)){ toast("You need digital access to download this title"); return }
+    if(!hasDigital(b.id)){ toast("You need digital access to download this title"); return }
     toast("Preparing your download…");
     const {data,error}=await SB.storage.from("books").createSignedUrl(b.filePath,3600);
     if(data?.signedUrl) window.open(data.signedUrl,"_blank");
