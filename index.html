@@ -3663,7 +3663,7 @@ function openCheckout(){
     <button class="btn primary block" type="submit">Pay ${fmtMoney(total)}</button>
   </form>`);
 }
-function placeOrder(){
+async function placeOrder(){
   const needsShip=S.cart.some(it=>it.fmt!=="digital");
   const addr=($("#coAddr")?.value||"").trim();
   const phone=($("#coPhone")?.value||"").trim();
@@ -3675,6 +3675,11 @@ function placeOrder(){
   closeOverlay();
   if(typeof PaystackPop==="undefined"){ toast("Payment could not load. Check your connection and try again."); return }
   if(!S.me?.email){ toast("Your account email is missing — please sign out and sign in again."); return }
+  /* Insert pending order so every attempt is recorded */
+  await SB.from("orders").insert({
+    reference:ref, user_id:S.me.id, user_email:S.me.email, user_name:S.me.name,
+    amount_kobo:total*100, items:cartSnapshot, delivery_address:addr||null, phone:phone||null, status:"pending"
+  });
   try{
     const handler=PaystackPop.setup({
       key:PAYSTACK_KEY,
@@ -3684,7 +3689,10 @@ function placeOrder(){
       ref:ref,
       metadata:{name:S.me.name,addr,phone},
       callback:function(response){ verifyAndComplete(response.reference,cartSnapshot,addr,phone); },
-      onClose:function(){ toast("Payment cancelled. Your cart is still saved."); }
+      onClose:async function(){
+        await SB.from("orders").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("reference",ref);
+        toast("Payment cancelled. Your cart is still saved.");
+      }
     });
     handler.openIframe();
   }catch(err){ console.error("Paystack error:",err); toast("Payment could not open: "+err.message); }
@@ -4427,7 +4435,7 @@ document.addEventListener("submit",async e=>{
     const posts=[...myReviews(),{book:f.dataset.book,kind:d.kind,text,at:Date.now()}].slice(-300);
     const ok=await saveReviews(posts); S.revDraft={thumb:0,kind:REV_KINDS[0],text:""}; render(); if(ok) toast("Thank you. Your feedback is posted."); return }
   if(f.id==="adminEditForm"){ await handleAdminSave(f); return }
-  if(f.id==="checkoutForm"){ placeOrder(); return }
+  if(f.id==="checkoutForm"){ await placeOrder(); return }
   if(f.id==="fbForm"){ const text=$("#fbText").value.trim(); if(!text){ toast("Write a comment or question first"); return }
     const posts=[...myPosts(),{book:S.bookId,ch:S.ch,text,rating:S.fbDraft.rating,kind:S.fbDraft.kind,at:Date.now()}].slice(-200);
     await savePosts(posts); S.fbDraft={rating:0,kind:"Comment"}; render(); toast("Feedback posted. The editors will see it.") }
