@@ -3695,7 +3695,13 @@ async function verifyAndComplete(reference,cartItems,addr,phone){
     const r=await fetch("/api/verify-payment",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({reference,cart:cartItems,addr,phone,userId:S.me.id})});
     const result=await r.json();
-    if(!result.ok){ toast("Payment could not be verified. Please contact us with reference: "+reference); return }
+    if(!result.ok){
+      openModal(`${X}<h2>Payment received — verification pending</h2>
+        <p>Your payment went through but we could not automatically confirm it. Please send your payment reference to <b>mail@booksandgavel.com</b> and we will activate your access manually.</p>
+        <p style="background:var(--sunk);padding:10px 14px;border-radius:var(--r);font-family:monospace;font-size:15px;user-select:all">${esc(reference)}</p>
+        <p style="color:var(--muted);font-size:14px">Error: ${esc(result.error||"Unknown")}</p>`);
+      return;
+    }
     const got=[],off=[],pre=[];
     cartItems.forEach(it=>{
       if(it.fmt!=="print"){ S.lib.owned[it.id]={digital:true,via:"purchase",at:Date.now(),ref:reference}; (byId(it.id).chapters?got:off).push(byId(it.id).title); }
@@ -3706,7 +3712,12 @@ async function verifyAndComplete(reference,cartItems,addr,phone){
       ${got.length?`<p>Digital access is now active for <b>${got.map(esc).join(", ")}</b>.</p><button class="btn primary" data-go="library">Go to My Library</button>`:""}
       ${off.length?`<p>Your order for <b>${off.map(esc).join(", ")}</b> is confirmed.</p>`:""}
       ${pre.length?`<p>Pre-ordered: <b>${pre.map(esc).join(", ")}</b>. Your copy will be sent when published.</p>`:""}`);
-  }catch(e){ console.error("Payment verification error:",e); toast("Something went wrong. Please contact us with reference: "+reference); }
+  }catch(e){
+    console.error("Payment verification error:",e);
+    openModal(`${X}<h2>Payment received — verification pending</h2>
+      <p>Your payment went through but there was a network error confirming it. Please send your payment reference to <b>mail@booksandgavel.com</b> and we will activate your access manually.</p>
+      <p style="background:var(--sunk);padding:10px 14px;border-radius:var(--r);font-family:monospace;font-size:15px;user-select:all">${esc(reference)}</p>`);
+  }
 }
 function openMaterial(i){
   const m=byId(S.bookId).chapters[S.ch].mats[i];
