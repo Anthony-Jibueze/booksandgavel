@@ -3683,7 +3683,7 @@ function placeOrder(){
       currency:"NGN",
       ref:ref,
       metadata:{name:S.me.name,addr,phone},
-      callback:async function(response){ await verifyAndComplete(response.reference,cartSnapshot,addr,phone); },
+      callback:function(response){ verifyAndComplete(response.reference,cartSnapshot,addr,phone); },
       onClose:function(){ toast("Payment cancelled. Your cart is still saved."); }
     });
     handler.openIframe();
